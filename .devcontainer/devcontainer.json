@@ -1,0 +1,10 @@
+{
+  "name": "Codeblvd",
+  "image": "ghcr.io/kaanazaklioglu/codeblvd-dev:current",
+  "remoteUser": "ubuntu",
+  "customizations": {
+    "vscode": {
+      "extensions": ["vscjava.vscode-java-pack"]
+    }
+  }
+}

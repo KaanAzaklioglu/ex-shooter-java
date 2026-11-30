@@ -1,0 +1,120 @@
+plugins {
+    id 'java'
+    id 'org.wpilib.GradleRIO'
+}
+
+// versions.json sits next to the project (a stamped template) or up to four folders above it.
+def versionsFile = (0..4).collect { n ->
+    def d = projectDir
+    n.times { d = d?.parentFile }
+    d == null ? null : new File(d, 'versions.json')
+}.find { it != null && it.exists() }
+def versions = new groovy.json.JsonSlurper().parse(versionsFile)
+
+// The grader is downloaded only by `grade`. A stamped copy sets both properties in gradle.properties.
+// ".invalid" can never resolve by accident.
+def graderUrl = findProperty('graderRepo') ?: 'https://grader.invalid/maven'
+def graderVersion = findProperty('codeblvdGraderVersion') ?: 'unstamped'
+
+java {
+    sourceCompatibility = JavaVersion.toVersion(versions.jdk)
+    targetCompatibility = JavaVersion.toVersion(versions.jdk)
+}
+
+repositories {
+    maven {
+        url = graderUrl
+        allowInsecureProtocol = graderUrl.startsWith('http://localhost') || graderUrl.startsWith('http://127.0.0.1')
+        content { includeGroup 'dev.codeblvd' }
+    }
+}
+
+configurations {
+    grader {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    annotationProcessor wpi.java.deps.wpilibAnnotations()
+    implementation wpi.java.deps.wpilib()
+
+    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
+    nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
+    simulationDebug wpi.sim.enableDebug()
+    simulationRelease wpi.sim.enableRelease()
+
+    testImplementation "org.junit.jupiter:junit-jupiter:${versions.junit}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Declared here, resolved only when `grade` runs (see the closures below).
+    grader "dev.codeblvd:shooter-grader:${graderVersion}"
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    testLogging {
+        events 'failed'
+        // full prints the failure message (it names the TODO); no stack trace noise.
+        exceptionFormat = 'full'
+        showStackTraces = false
+    }
+}
+wpi.java.configureTestTasks(test)
+
+// Gradle resolves task inputs while it builds the task graph, so the check lives in the closure
+// that hands over the grader jar: an unstamped copy stops with a readable message instead of a
+// network error.
+def graderJar = {
+    if (graderVersion == 'unstamped') {
+        throw new GradleException(
+            'This copy has no grader version yet. Download the exercise from the Codeblvd site ' +
+            '(or ask your mentor for a stamped copy); it comes with the grader address filled in.')
+    }
+    configurations.grader.singleFile
+}
+
+tasks.register('grade', Test) {
+    group = 'verification'
+    description = 'Runs the hidden grader on your Shooter and prints the score table.'
+    useJUnitPlatform()
+    // LAZY: closures defer resolving the grader until `grade` actually runs, so plain `test`
+    // never touches the network.
+    testClassesDirs = files({ zipTree(graderJar()) })
+    classpath = sourceSets.main.runtimeClasspath + files({ graderJar(); configurations.grader }) + configurations.testRuntimeClasspath
+    systemProperty 'codeblvd.studentClass', 'frc.robot.subsystems.Shooter'
+    systemProperty 'codeblvd.outDir', layout.buildDirectory.dir('codeblvd').get().asFile.path
+    systemProperty 'codeblvd.wpilib', versions.wpilib
+    systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+    outputs.upToDateWhen { false }
+    timeout = java.time.Duration.ofMinutes(3)
+    doFirst {
+        // A stale score from an earlier run must never be recorded as this run's result.
+        delete layout.buildDirectory.file('codeblvd/score.json')
+    }
+    testLogging {
+        events 'failed'
+        showStandardStreams = true
+        exceptionFormat = 'short'
+        showStackTraces = false
+    }
+}
+tasks.named('grade') { wpi.java.configureTestTasks(it) }
+
+// Appends one line per grade to .codeblvd/history.jsonl (local file, never uploaded).
+tasks.register('recordGrade') {
+    def scoreFile = layout.buildDirectory.file('codeblvd/score.json')
+    def historyFile = layout.projectDirectory.file('.codeblvd/history.jsonl')
+    onlyIf { scoreFile.get().asFile.exists() }
+    doLast {
+        def score = new groovy.json.JsonSlurper().parse(scoreFile.get().asFile)
+        def utc = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
+        def line = groovy.json.JsonOutput.toJson([utc: utc, total: score.total, passed: score.passed])
+        def f = historyFile.asFile
+        f.parentFile.mkdirs()
+        f << line << System.lineSeparator()
+    }
+}
+tasks.named('grade') { finalizedBy 'recordGrade' }
