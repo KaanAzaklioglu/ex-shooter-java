@@ -10,8 +10,8 @@
       </trusted-artifacts>
    </configuration>
    <components>
-      <component group="dev.codeblvd" name="shooter-grader" version="0.1.0">
-         <artifact name="shooter-grader-0.1.0.jar"><sha256 value="e4c7a5407ae285a97651cfee120d3312554a58fa6c5cc937e77245a01e7fc3af"/></artifact>
+      <component group="dev.codeblvd" name="shooter-grader" version="0.1.1">
+         <artifact name="shooter-grader-0.1.1.jar"><sha256 value="2131d17afae74c679565120b19c55b03eba1b7661ec8b05340a0fe206aef7c38"/></artifact>
       </component>
    </components>
 </verification-metadata>
