@@ -6,6 +6,17 @@ Shooter CAD: Codeblvd Shooter (self-made), CC BY 4.0 (creativecommons.org/licens
 
 Make a simulated shooter wheel spin up to a goal speed and hold it, even right after a ball leaves the wheel and slows it down. You write the control code in `Shooter.reachGoal`; a hidden grader drives it through several situations and gives you a score out of 100. All speeds in your code are in radians per second (rad/s).
 
+## The real game
+
+The replay CAD is a hooded flywheel shooter from FRC 2020 INFINITE RECHARGE. It fires Power Cells (yellow foam balls, 7 in across) at the Power Port. The hexagon behind the shooter is the outer goal, 30 in across, with the 13 in inner goal behind it. On the field the centre of the Port is 98.25 in up; the picture shows it close and low so it fits.
+
+| Named shot | Goal | Rim speed of the 4 in wheel |
+| ---------- | ---- | --------------------------- |
+| Close shot | about 200 rad/s | about 10 m/s |
+| Far shot | about 280 rad/s | about 14 m/s |
+
+The ball squeezes between the wheel and the hood, and that squeeze is the dip in speed your code has to recover from. The grader picks its own goals. The names are only for you.
+
 ## What is in this project
 
 | Path | What it is |
